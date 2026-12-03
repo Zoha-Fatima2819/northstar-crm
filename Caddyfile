@@ -1,0 +1,20 @@
+# Caddyfile for the production stack.
+#
+# `{$DOMAIN}` is read from the container environment (set in .env.production).
+# Caddy automatically provisions and renews HTTPS certificates for the domain.
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	reverse_proxy web:80 {
+		header_up X-Real-IP {remote_host}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}

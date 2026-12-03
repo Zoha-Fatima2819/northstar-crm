@@ -1,13 +1,39 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DEAL_STAGES } from "@fullstack/shared";
 import App from "./App";
 
-const healthResponse = {
-  status: "ok" as const,
-  service: "api",
-  version: "1.0.0",
-  uptime: 12,
-  timestamp: "2026-01-01T00:00:00.000Z",
+function jsonResponse(body: unknown, status = 200): Response {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    text: async () => JSON.stringify(body),
+    json: async () => body,
+  } as Response;
+}
+
+const owner = {
+  id: "11111111-1111-1111-1111-111111111111",
+  name: "Jane Owner",
+  email: "jane@acme.test",
+  role: "admin" as const,
+};
+
+const dashboard = {
+  totals: {
+    companies: 0,
+    contacts: 0,
+    openDeals: 0,
+    openPipelineValueCents: 0,
+    activitiesDue: 0,
+  },
+  pipeline: DEAL_STAGES.map((stage) => ({
+    stage,
+    count: 0,
+    valueCents: 0,
+  })),
+  recentDeals: [],
+  upcomingActivities: [],
 };
 
 afterEach(() => {
@@ -16,33 +42,57 @@ afterEach(() => {
 });
 
 describe("App", () => {
-  it("renders the API health details", async () => {
+  it("asks for the owner account when no users exist", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => healthResponse,
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+
+        if (url.endsWith("/api/auth/me")) {
+          return jsonResponse({ error: "Authentication required" }, 401);
+        }
+
+        if (url.endsWith("/api/auth/setup")) {
+          return jsonResponse({ needsSetup: true });
+        }
+
+        throw new Error(`Unexpected request: ${url}`);
       }),
     );
 
     render(<App />);
 
-    expect(await screen.findByText("API is healthy")).toBeInTheDocument();
-    expect(screen.getByText("1.0.0")).toBeInTheDocument();
-    expect(screen.getByText("12s")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Create the owner account"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Create workspace")).toBeInTheDocument();
   });
 
-  it("shows an error when the API is unreachable", async () => {
+  it("shows the workspace for a signed-in user", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockRejectedValue(new Error("Network unavailable")),
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+
+        if (url.endsWith("/api/auth/me")) {
+          return jsonResponse({ user: owner });
+        }
+
+        if (url.endsWith("/api/dashboard")) {
+          return jsonResponse({ dashboard });
+        }
+
+        throw new Error(`Unexpected request: ${url}`);
+      }),
     );
 
     render(<App />);
 
     expect(
-      await screen.findByText("Unable to reach the API."),
+      await screen.findByRole("heading", { name: "Dashboard" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Network unavailable")).toBeInTheDocument();
+    expect(screen.getByText("Open pipeline")).toBeInTheDocument();
+    expect(screen.getByText("Your workspace is empty")).toBeInTheDocument();
+    expect(screen.getByText("Jane Owner")).toBeInTheDocument();
   });
 });

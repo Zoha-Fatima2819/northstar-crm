@@ -12,6 +12,29 @@ const envSchema = z.object({
     .default("info"),
   CORS_ORIGIN: z.string().default("http://localhost:5173"),
   APP_VERSION: z.string().default("1.0.0"),
+
+  // Database
+  DATABASE_URL: z
+    .string()
+    .min(1)
+    .default("postgres://crm:crm@localhost:5432/crm"),
+  RUN_MIGRATIONS: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
+
+  // Authentication
+  SESSION_SECRET: z
+    .string()
+    .min(16)
+    .default("dev-only-session-secret-change-me"),
+  SESSION_TTL_DAYS: z.coerce.number().int().positive().max(365).default(30),
+  COOKIE_NAME: z.string().min(1).default("crm_session"),
+  COOKIE_SECURE: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+  SIGNUP_CODE: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -25,6 +48,16 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+if (
+  env.NODE_ENV === "production" &&
+  env.SESSION_SECRET === "dev-only-session-secret-change-me"
+) {
+  console.error(
+    "SESSION_SECRET must be set to a strong random value in production.",
+  );
+  process.exit(1);
+}
 
 export function parseCorsOrigins(value: string): string[] | boolean {
   const origins = value

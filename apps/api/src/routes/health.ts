@@ -1,12 +1,16 @@
 import { Router } from "express";
 import type { HealthResponse } from "@fullstack/shared";
 import { env } from "../config.js";
+import { query } from "../db/pool.js";
+import { logger } from "../logger.js";
 
 export const healthRouter = Router();
 
-function buildHealthResponse(): HealthResponse {
+function buildHealthResponse(
+  status: HealthResponse["status"],
+): HealthResponse {
   return {
-    status: "ok",
+    status,
     service: "api",
     version: env.APP_VERSION,
     uptime: Math.round(process.uptime()),
@@ -16,10 +20,16 @@ function buildHealthResponse(): HealthResponse {
 
 /** Liveness probe: the process is running and able to answer requests. */
 healthRouter.get("/", (_req, res) => {
-  res.status(200).json(buildHealthResponse());
+  res.status(200).json(buildHealthResponse("ok"));
 });
 
-/** Readiness probe: extend this with dependency checks (DB, cache, etc.). */
-healthRouter.get("/ready", (_req, res) => {
-  res.status(200).json(buildHealthResponse());
+/** Readiness probe: verifies the database connection. */
+healthRouter.get("/ready", async (_req, res) => {
+  try {
+    await query("select 1");
+    res.status(200).json(buildHealthResponse("ok"));
+  } catch (error) {
+    logger.error({ err: error }, "readiness check failed");
+    res.status(503).json(buildHealthResponse("degraded"));
+  }
 });

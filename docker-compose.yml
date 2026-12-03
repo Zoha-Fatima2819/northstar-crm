@@ -1,39 +1,69 @@
-name: fullstack-ts-base
+name: northstar-crm
 
 services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-crm}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-crm}
+      POSTGRES_DB: ${POSTGRES_DB:-crm}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-crm} -d ${POSTGRES_DB:-crm}",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
   api:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    image: fullstack-ts-base-api:local
+    image: northstar-crm-api:local
     environment:
       NODE_ENV: production
       PORT: "3000"
       HOST: 0.0.0.0
-      LOG_LEVEL: info
-      CORS_ORIGIN: http://localhost:5173,http://localhost:8080
-      APP_VERSION: "1.0.0"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
+      APP_VERSION: ${APP_VERSION:-1.0.0}
+      DATABASE_URL: postgres://${POSTGRES_USER:-crm}:${POSTGRES_PASSWORD:-crm}@db:5432/${POSTGRES_DB:-crm}
+      RUN_MIGRATIONS: "true"
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
+      SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-30}
+      COOKIE_NAME: ${COOKIE_NAME:-crm_session}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SIGNUP_CODE: ${SIGNUP_CODE:-}
     ports:
       - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
     healthcheck:
       test:
         [
           "CMD",
           "node",
           "-e",
-          "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+          "fetch('http://127.0.0.1:3000/api/health/ready').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
         ]
       interval: 15s
       timeout: 5s
       retries: 5
-      start_period: 10s
+      start_period: 20s
     restart: unless-stopped
 
   web:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
-    image: fullstack-ts-base-web:local
+    image: northstar-crm-web:local
     ports:
       - "8080:80"
     depends_on:
@@ -46,3 +76,6 @@ services:
       retries: 3
       start_period: 5s
     restart: unless-stopped
+
+volumes:
+  db-data:
