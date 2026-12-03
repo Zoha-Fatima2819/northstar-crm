@@ -29,22 +29,25 @@ fi
 COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.prod.yml}"
 ENV_FILE="${ENV_FILE:-.env.production}"
 
+ENV_FLAG=""
 if [ -f "$ENV_FILE" ]; then
   set -a
   # shellcheck disable=SC1090
   . "$ENV_FILE"
   set +a
+  ENV_FLAG="--env-file $ENV_FILE"
 fi
 
 POSTGRES_USER="${POSTGRES_USER:-crm}"
 POSTGRES_DB="${POSTGRES_DB:-crm}"
 
 echo "Restoring $BACKUP_FILE into $POSTGRES_DB as $POSTGRES_USER"
-docker compose -f "$COMPOSE_FILE" exec -T db \
+# shellcheck disable=SC2086
+docker compose -f "$COMPOSE_FILE" $ENV_FLAG exec -T db \
   psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 \
   -c 'drop schema public cascade; create schema public;'
 
-gunzip -c "$BACKUP_FILE" | docker compose -f "$COMPOSE_FILE" exec -T db \
+gunzip -c "$BACKUP_FILE" | docker compose -f "$COMPOSE_FILE" $ENV_FLAG exec -T db \
   psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1
 
 echo "Restore complete. Restart the API if you stopped it:"

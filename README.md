@@ -185,10 +185,10 @@ cp .env.production.example .env.production
 # 5. Open ports 80 + 443 on your firewall/security group.
 
 # 6. Build and start
-docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
 
 # 7. Watch logs
-docker compose -f docker-compose.prod.yml logs -f
+docker compose -f docker-compose.prod.yml --env-file .env.production logs -f
 ```
 
 **Caddy** automatically provisions and renews Let's Encrypt TLS for `DOMAIN`. Only Caddy publishes ports (80/443); the API and PostgreSQL stay on the internal Docker network. `COOKIE_SECURE=true` is set for you. The app is then reachable at `https://crm.example.com`. Create your owner account on first visit.
@@ -197,7 +197,7 @@ docker compose -f docker-compose.prod.yml logs -f
 
 ```bash
 git pull
-docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
 # migrations run automatically at API startup
 ```
 
@@ -212,9 +212,9 @@ The `db-data` volume holds your data. Backups are plain gzipped SQL dumps.
 ./scripts/backup.sh
 
 # Restore (stop the API first for a clean restore)
-docker compose -f docker-compose.prod.yml stop api
+docker compose -f docker-compose.prod.yml --env-file .env.production stop api
 ./scripts/restore.sh backups/crm-20260101-023000.sql.gz
-docker compose -f docker-compose.prod.yml start api
+docker compose -f docker-compose.prod.yml --env-file .env.production start api
 ```
 
 Automate daily backups with cron on the VPS:

@@ -17,11 +17,13 @@ COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.prod.yml}"
 ENV_FILE="${ENV_FILE:-.env.production}"
 BACKUP_DIR="${1:-backups}"
 
+ENV_FLAG=""
 if [ -f "$ENV_FILE" ]; then
   set -a
   # shellcheck disable=SC1090
   . "$ENV_FILE"
   set +a
+  ENV_FLAG="--env-file $ENV_FILE"
 fi
 
 POSTGRES_USER="${POSTGRES_USER:-crm}"
@@ -33,7 +35,8 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 FILE="$BACKUP_DIR/crm-$STAMP.sql.gz"
 
 echo "Backing up $POSTGRES_DB as $POSTGRES_USER -> $FILE"
-docker compose -f "$COMPOSE_FILE" exec -T db \
+# shellcheck disable=SC2086
+docker compose -f "$COMPOSE_FILE" $ENV_FLAG exec -T db \
   pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges \
   | gzip > "$FILE"
 
