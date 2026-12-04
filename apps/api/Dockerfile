@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 
 # ---------- Build stage ----------
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 
 # Install dependencies first so Docker can cache this layer.
@@ -18,7 +18,7 @@ RUN npm run build --workspace @fullstack/shared \
   && npm run build --workspace @fullstack/api
 
 # ---------- Production stage ----------
-FROM node:22-alpine AS production
+FROM node:26-alpine AS production
 ENV NODE_ENV=production
 WORKDIR /app
 
