@@ -17,7 +17,7 @@ RUN npm run build --workspace @fullstack/shared \
   && npm run build --workspace @fullstack/web
 
 # ---------- Production stage ----------
-FROM nginx:1.27-alpine AS production
+FROM nginx:1.31-alpine AS production
 
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
